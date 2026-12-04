@@ -1,0 +1,400 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORANGEX HARD</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:15px;
+ background:#101010;
+ color:white;
+ font-family:Tahoma;
+ text-align:center;
+}
+
+h1{color:#ff7900;font-size:30px}
+.game{max-width:650px;margin:auto}
+
+.board{
+ display:grid;
+ grid-template-columns:repeat(10,1fr);
+ gap:3px;
+ margin:20px auto;
+}
+
+.cell{
+ aspect-ratio:1;
+ background:#292929;
+ border:1px solid #444;
+ border-radius:6px;
+ position:relative;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ font-size:12px;
+ color:#aaa;
+}
+
+.cell:nth-child(even){background:#353535}
+.cell.ladder{background:#23452c}
+.cell.snake{background:#552727}
+
+.num{
+ position:absolute;
+ top:3px;
+ right:4px;
+ font-size:10px;
+}
+
+.pieces{
+ display:flex;
+ gap:3px;
+ align-items:center;
+}
+
+.piece{
+ width:15px;
+ height:15px;
+ border-radius:50%;
+ border:2px solid white;
+}
+
+.player{background:#ff7900}
+.bot{background:#168cff}
+
+.controls{
+ display:flex;
+ justify-content:center;
+ gap:25px;
+ flex-wrap:wrap;
+ margin:20px 0;
+}
+
+.dice-box{min-width:110px}
+
+.dice{
+ width:75px;
+ height:75px;
+ background:white;
+ color:#111;
+ border-radius:15px;
+ border:4px solid #ff7900;
+ font-size:42px;
+ cursor:pointer;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ margin:8px auto;
+ box-shadow:0 4px 12px #000;
+}
+
+.dice:active{transform:scale(.92)}
+.disabled{
+ opacity:.4;
+ pointer-events:none;
+}
+
+#message{
+ color:#ff9b38;
+ min-height:35px;
+ margin:15px;
+}
+
+.reset{
+ background:#ff7900;
+ color:black;
+ border:0;
+ padding:12px 25px;
+ border-radius:8px;
+ font-size:16px;
+ cursor:pointer;
+ font-weight:bold;
+}
+
+.status{
+ color:#aaa;
+ font-size:13px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+<h1>🟠 ORANGEX</h1>
+<h3>🐍 مار و پله | HARD MODE</h3>
+
+<div class="controls">
+
+ <div class="dice-box">
+  <b>مهره تو 🟠</b>
+  <div class="dice" id="playerDice" onclick="rollPlayer()">⚄</div>
+  <span id="playerNumber">تاس تو</span>
+ </div>
+
+ <div class="dice-box">
+  <b>ربات 🔵</b>
+  <div class="dice" id="botDice">⚄</div>
+  <span id="botNumber">تاس ربات</span>
+ </div>
+
+</div>
+
+<div id="message">روی تاس خودت کلیک کن!</div>
+<div class="status" id="status">تو: خانه ۰ | ربات: خانه ۰</div>
+
+<div class="board" id="board"></div>
+
+<button class="reset" onclick="resetGame()">شروع دوباره</button>
+
+</div>
+
+<script>
+
+let player=0;
+let bot=0;
+let busy=false;
+let gameOver=false;
+
+let ladders={
+ 3:22,
+ 8:30,
+ 20:41,
+ 28:55,
+ 36:57,
+ 51:67,
+ 71:91,
+ 80:99
+};
+
+let snakes={
+ 17:7,
+ 54:34,
+ 62:19,
+ 64:60,
+ 87:24,
+ 93:73,
+ 95:75,
+ 98:79
+};
+
+let board=document.getElementById("board");
+
+function makeBoard(){
+
+ board.innerHTML="";
+
+ for(let n=100;n>=1;n--){
+
+  let cell=document.createElement("div");
+  cell.className="cell";
+  cell.id="c"+n;
+
+  let number=document.createElement("span");
+  number.className="num";
+  number.textContent=n;
+
+  if(ladders[n]){
+   cell.classList.add("ladder");
+   cell.textContent="🪜";
+  }
+
+  if(snakes[n]){
+   cell.classList.add("snake");
+   cell.textContent="🐍";
+  }
+
+  cell.appendChild(number);
+  board.appendChild(cell);
+ }
+
+ drawPieces();
+}
+
+function drawPieces(){
+
+ document.querySelectorAll(".pieces").forEach(e=>e.remove());
+
+ if(player>0)addPiece(player,"player");
+ if(bot>0)addPiece(bot,"bot");
+
+ document.getElementById("status").textContent=
+ "تو: خانه "+player+" | ربات: خانه "+bot;
+}
+
+function addPiece(position,type){
+
+ let cell=document.getElementById("c"+position);
+
+ let pieces=cell.querySelector(".pieces");
+
+ if(!pieces){
+  pieces=document.createElement("div");
+  pieces.className="pieces";
+  cell.appendChild(pieces);
+ }
+
+ let piece=document.createElement("div");
+ piece.className="piece "+type;
+
+ pieces.appendChild(piece);
+}
+
+function sleep(ms){
+ return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+async function movePiece(who,steps){
+
+ for(let i=0;i<steps;i++){
+
+  if(who==="player"){
+   if(player>=100)break;
+   player++;
+  }else{
+   if(bot>=100)break;
+   bot++;
+  }
+
+  drawPieces();
+  await sleep(250);
+ }
+
+ let position=who==="player"?player:bot;
+
+ if(ladders[position]){
+
+  document.getElementById("message").textContent=
+  who==="player"?"🪜 تو از نردبان بالا رفتی!":"🪜 ربات از نردبان بالا رفت!";
+
+  await sleep(500);
+
+  position=ladders[position];
+ }
+
+ if(snakes[position]){
+
+  document.getElementById("message").textContent=
+  who==="player"?"🐍 مار تو را پایین آورد!":"🐍 مار ربات را پایین آورد!";
+
+  await sleep(500);
+
+  position=snakes[position];
+ }
+
+ if(who==="player")player=position;
+ else bot=position;
+
+ drawPieces();
+}
+
+function face(n){
+
+ let faces=["","⚀","⚁","⚂","⚃","⚄","⚅"];
+
+ return faces[n];
+}
+
+async function rollPlayer(){
+
+ if(busy||gameOver)return;
+
+ busy=true;
+
+ document.getElementById("playerDice").classList.add("disabled");
+
+ let p=Math.floor(Math.random()*6)+1;
+
+ document.getElementById("playerDice").textContent=face(p);
+ document.getElementById("playerNumber").textContent="عدد: "+p;
+ document.getElementById("message").textContent="نوبت تو 🟠";
+
+ if(player+p<=100){
+  await movePiece("player",p);
+ }
+
+ if(player===100){
+  finish("🎉 تو برنده شدی!");
+  return;
+ }
+
+ // مکث سه ثانیه قبل از نوبت ربات
+ document.getElementById("message").textContent="⏳ نوبت ربات تا ۳ ثانیه دیگر...";
+
+ await sleep(3000);
+
+ await botTurn();
+}
+
+async function botTurn(){
+
+ document.getElementById("message").textContent="نوبت ربات 🔵";
+
+ let b=Math.floor(Math.random()*6)+1;
+
+ document.getElementById("botDice").textContent=face(b);
+ document.getElementById("botNumber").textContent="عدد: "+b;
+
+ if(bot+b<=100){
+  await movePiece("bot",b);
+ }
+
+ if(bot===100){
+  finish("🤖 ربات برنده شد!");
+  return;
+ }
+
+ // مکث سه ثانیه قبل از نوبت تو
+ document.getElementById("message").textContent="⏳ نوبت تو تا ۳ ثانیه دیگر...";
+
+ await sleep(3000);
+
+ document.getElementById("message").textContent="نوبت تو است! روی تاس کلیک کن.";
+
+ document.getElementById("playerDice").classList.remove("disabled");
+
+ busy=false;
+}
+
+function finish(message){
+
+ gameOver=true;
+ busy=false;
+
+ document.getElementById("message").textContent=message;
+ document.getElementById("playerDice").classList.add("disabled");
+}
+
+function resetGame(){
+
+ player=0;
+ bot=0;
+ busy=false;
+ gameOver=false;
+
+ document.getElementById("playerDice").textContent="⚄";
+ document.getElementById("botDice").textContent="⚄";
+
+ document.getElementById("playerNumber").textContent="تاس تو";
+ document.getElementById("botNumber").textContent="تاس ربات";
+
+ document.getElementById("message").textContent="روی تاس خودت کلیک کن!";
+
+ document.getElementById("playerDice").classList.remove("disabled");
+
+ drawPieces();
+}
+
+makeBoard();
+
+</script>
+
+</body>
+</html>
